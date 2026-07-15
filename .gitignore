@@ -1,0 +1,19 @@
+# Dependencias
+node_modules/
+dist/
+dist-zip/
+
+# Sistema y IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Archivos de Excel temporales
+~$*
+*.tmp

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp 
+  xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" 
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+  xsi:type="TaskPaneApp">
+  
+  <Id>b29d44e5-9c88-4bb2-b51f-d784a92c342f</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>JHONDANIEL84</ProviderName>
+  <DefaultLocale>es-ES</DefaultLocale>
+  
+  <DisplayName DefaultValue="Agente Inteligente de Excel (Producción)"/>
+  <Description DefaultValue="Un agente de IA súper poderoso que ejecuta comandos en tu Excel usando lenguaje natural."/>
+  
+  <!-- Iconos oficiales del CDN de Office para el menú -->
+  <IconUrl DefaultValue="https://appsforoffice.microsoft.com/assets/images/uxp-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://appsforoffice.microsoft.com/assets/images/uxp-80.png"/>
+  
+  <AppDomains>
+    <AppDomain>https://jhondaniel84.github.io</AppDomain>
+    <AppDomain>https://generativelanguage.googleapis.com</AppDomain>
+  </AppDomains>
+  
+  <Hosts>
+    <Host Name="Workbook" />
+  </Hosts>
+  
+  <DefaultSettings>
+    <!-- URL del Taskpane alojado en GitHub Pages -->
+    <SourceLocation DefaultValue="https://jhondaniel84.github.io/AGENTE-PARA-EXCEL/index.html"/>
+  </DefaultSettings>
+  
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>

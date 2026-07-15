@@ -1,0 +1,16 @@
+{
+  "name": "agente-para-excel",
+  "version": "1.0.0",
+  "description": "Agente de Inteligencia Artificial para Excel que ejecuta comandos en lenguaje natural",
+  "main": "index.html",
+  "scripts": {
+    "dev": "vite --port 3000",
+    "build": "vite build --outDir dist",
+    "preview": "vite preview"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "vite": "^5.1.4",
+    "@vitejs/plugin-basic-ssl": "^1.1.0"
+  }
+}

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp 
+  xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" 
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+  xsi:type="TaskPaneApp">
+  
+  <!-- Identificador único de tu Add-in (GUID) -->
+  <Id>e34a66a1-a477-44c1-88f5-93df96c5617a</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>JHONDANIEL84</ProviderName>
+  <DefaultLocale>es-ES</DefaultLocale>
+  
+  <!-- Nombre y descripción que aparecerán en Excel -->
+  <DisplayName DefaultValue="Agente Inteligente de Excel (Local)"/>
+  <Description DefaultValue="Un agente de IA súper poderoso que ejecuta comandos en tu Excel usando lenguaje natural."/>
+  
+  <!-- Iconos oficiales del CDN de Office para el menú -->
+  <IconUrl DefaultValue="https://appsforoffice.microsoft.com/assets/images/uxp-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://appsforoffice.microsoft.com/assets/images/uxp-80.png"/>
+  
+  <!-- Sitios web adicionales que este Add-in puede cargar si es necesario -->
+  <AppDomains>
+    <AppDomain>https://localhost:3000</AppDomain>
+    <AppDomain>https://generativelanguage.googleapis.com</AppDomain>
+  </AppDomains>
+  
+  <Hosts>
+    <Host Name="Workbook" />
+  </Hosts>
+  
+  <DefaultSettings>
+    <!-- URL del Taskpane para desarrollo local -->
+    <SourceLocation DefaultValue="https://localhost:3000/index.html"/>
+  </DefaultSettings>
+  
+  <!-- Permiso necesario para leer y escribir datos, formatos y gráficos en el libro -->
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>
