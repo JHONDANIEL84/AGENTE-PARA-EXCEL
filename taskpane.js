@@ -314,6 +314,7 @@ REGLAS DE ORO PARA EL CÓDIGO GENERADO ("code"):
      chart.top = 100;
      chart.left = 400;
    - Para ocultar filas: usa range.getRow(i).rowHidden = true;
+   - ENRIQUECIMIENTO DE DATOS Y CONOCIMIENTO GENERAL: Si te piden rellenar datos basados en conocimiento general (ej. departamentos o países de estas ciudades, capitales, traducciones, categorías, etc.) a partir de una lista en la hoja, SÍ puedes y debes hacerlo. Crea un objeto de mapeo (diccionario/objeto JS) en tu código con los datos correspondientes (usando tu propio conocimiento como IA) y escribe las respuestas en la columna destino recorriendo las celdas. ¡No te niegues a hacerlo!
 3. Declara todas tus variables con let o const.
 
 EJEMPLO DE RESPUESTA PARA DUPLICADOS:
