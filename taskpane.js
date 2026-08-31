@@ -7,6 +7,10 @@ const DEFAULT_API_KEY = "";
 const DEFAULT_MODEL = "gemini-2.5-flash";
 const DEFAULT_ENDPOINT = "https://generativelanguage.googleapis.com";
 
+// Configuración de Ollama (fallback local cuando Gemini se queda sin créditos)
+const OLLAMA_ENDPOINT = "http://localhost:11434";
+const DEFAULT_OLLAMA_MODEL = "qwen2.5-coder";
+
 let isExcelReady = false;
 
 // Al cargar el documento, inicializamos el Add-in
@@ -50,10 +54,12 @@ function initSettings() {
     const savedKey = localStorage.getItem("excel-agent-key") || DEFAULT_API_KEY;
     const savedModel = localStorage.getItem("excel-agent-model") || DEFAULT_MODEL;
     const savedEndpoint = localStorage.getItem("excel-agent-endpoint") || DEFAULT_ENDPOINT;
+    const savedOllamaModel = localStorage.getItem("excel-agent-ollama-model") || DEFAULT_OLLAMA_MODEL;
 
     document.getElementById("api-key-input").value = savedKey;
     document.getElementById("model-select").value = savedModel;
     document.getElementById("endpoint-input").value = savedEndpoint;
+    document.getElementById("ollama-model-input").value = savedOllamaModel;
 }
 
 // Panel de configuración deslizante
@@ -87,10 +93,12 @@ saveSettingsBtn.addEventListener("click", () => {
     const key = apiKeyInput.value.trim();
     const model = document.getElementById("model-select").value;
     const endpoint = document.getElementById("endpoint-input").value.trim() || DEFAULT_ENDPOINT;
+    const ollamaModel = document.getElementById("ollama-model-input").value.trim() || DEFAULT_OLLAMA_MODEL;
 
     localStorage.setItem("excel-agent-key", key);
     localStorage.setItem("excel-agent-model", model);
     localStorage.setItem("excel-agent-endpoint", endpoint);
+    localStorage.setItem("excel-agent-ollama-model", ollamaModel);
 
     addLog("Configuración guardada correctamente.", "success");
     settingsPanel.classList.add("hidden");
@@ -271,7 +279,50 @@ async function getExcelContext() {
     }
 }
 
-// --- LLAMADA A LA API DE GEMINI ---
+/// --- LLAMADA A LA API DE GEMINI (con fallback a Ollama) ---
+
+/**
+ * Devuelve true si el error indica que los créditos/cuota de Gemini se agotaron.
+ */
+function isQuotaError(status, errorText) {
+    if (status === 429) return true;
+    if (typeof errorText === "string") {
+        const lower = errorText.toLowerCase();
+        if (lower.includes("resource_exhausted") || lower.includes("quota") || lower.includes("rateli")) return true;
+    }
+    return false;
+}
+
+/**
+ * Llama a Ollama usando la API compatible con OpenAI (v1/chat/completions).
+ */
+async function callOllamaAgent(systemPrompt, userMessageContent) {
+    const ollamaModel = localStorage.getItem("excel-agent-ollama-model") || DEFAULT_OLLAMA_MODEL;
+    const url = `${OLLAMA_ENDPOINT}/v1/chat/completions`;
+
+    const requestBody = {
+        model: ollamaModel,
+        messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userMessageContent }
+        ],
+        stream: false
+    };
+
+    const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody)
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Ollama falló con código ${response.status}: ${errorText}`);
+    }
+
+    const data = await response.json();
+    return data.choices[0].message.content;
+}
 
 async function callGeminiAgent(userPrompt, contextData, apiKey) {
     const model = localStorage.getItem("excel-agent-model") || DEFAULT_MODEL;
@@ -367,6 +418,11 @@ Por favor, genera la respuesta estructurada JSON:`;
 
     if (!response.ok) {
         const errorText = await response.text();
+        // ¿Se agotaron los créditos de Gemini? → Activar fallback a Ollama
+        if (isQuotaError(response.status, errorText)) {
+            addLog("⚠️ Créditos de Gemini agotados. Activando Ollama local como respaldo...", "warning");
+            return await callOllamaAgent(systemPrompt, userMessageContent);
+        }
         throw new Error(`API de Gemini falló con código ${response.status}: ${errorText}`);
     }
 
@@ -374,7 +430,7 @@ Por favor, genera la respuesta estructurada JSON:`;
     return data.candidates[0].content.parts[0].text;
 }
 
-// --- LLAMADA A LA API PARA AUTO-CORRECCIÓN ---
+// --- LLAMADA A LA API PARA AUTO-CORRECCIÓN (con fallback a Ollama) ---
 
 async function callGeminiForCorrection(originalPrompt, badCode, errorMessage, contextData, apiKey) {
     const model = localStorage.getItem("excel-agent-model") || DEFAULT_MODEL;
@@ -428,6 +484,13 @@ REGLAS:
     });
 
     if (!response.ok) {
+        const errorText = await response.text();
+        // ¿Se agotaron los créditos de Gemini? → Activar fallback a Ollama
+        if (isQuotaError(response.status, errorText)) {
+            addLog("⚠️ Créditos de Gemini agotados. Auto-corrección vía Ollama local...", "warning");
+            const systemMsg = "Eres un experto en OfficeJS. Corrige el código y devuelve SOLO el JSON requerido sin markdown.";
+            return await callOllamaAgent(systemMsg, correctionPrompt);
+        }
         throw new Error(`La auto-corrección de Gemini falló con código ${response.status}`);
     }
 
