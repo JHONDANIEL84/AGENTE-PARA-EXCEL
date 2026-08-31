@@ -133,17 +133,17 @@ async function handleUserPrompt() {
     // Agregar mensaje del usuario en el chat
     appendChatMessage(prompt, "user-message");
 
-    // Limpiar y mostrar el panel de ejecución
     const executionPanel = document.getElementById("execution-panel");
     const executionConsole = document.getElementById("execution-console");
     const codeContainer = document.getElementById("code-container");
-    executionPanel.classList.remove("hidden");
+    
+    // Ocultar la consola técnica por defecto al inicio
+    executionPanel.classList.add("hidden");
     executionConsole.innerHTML = "";
     codeContainer.classList.add("hidden");
 
     let apiKey = localStorage.getItem("excel-agent-key") || DEFAULT_API_KEY;
     if (!apiKey) {
-        addLog("Error: No se ha configurado ninguna API Key. Abre Ajustes ⚙ e ingresa una.", "error");
         appendChatMessage("Error: No se configuró ninguna API Key. Configúrala en el icono ⚙ del encabezado.", "error-message");
         enableUI();
         return;
@@ -151,50 +151,62 @@ async function handleUserPrompt() {
 
     try {
         // 1. Obtener contexto de Excel
-        addLog("1. Obteniendo información de la hoja actual...");
         const contextData = await getExcelContext();
-        addLog(`Contexto obtenido. Hoja activa: "${contextData.activeSheet}". Rango seleccionado: "${contextData.selectionAddress}".`, "success");
 
-        // 2. Llamar al Agente de IA para generar el código
-        addLog("2. Generando código OfficeJS con la IA de Gemini...");
-        let code = await callGeminiAgent(prompt, contextData, apiKey);
-        
-        // Mostrar código en consola de desarrollo
-        document.getElementById("generated-code-display").textContent = code;
-        addLog("Código generado correctamente por Gemini.", "success");
+        // 2. Llamar al Agente de IA para generar respuesta estructurada JSON
+        let rawResponse = await callGeminiAgent(prompt, contextData, apiKey);
+        let parsed = parseJSONResponse(rawResponse);
 
-        // 3. Ejecutar y Auto-corregir si falla
-        let executionSuccess = false;
-        let attempts = 0;
-        const maxAttempts = 3; // Intento 1 + 2 auto-correcciones
+        if (parsed.action === "chat") {
+            // Caso A: Es una respuesta conversacional / consulta conceptual
+            appendChatMessage(parsed.explanation, "agent-message");
+        } else if (parsed.action === "execute") {
+            // Caso B: Es una acción física a realizar en Excel
+            executionPanel.classList.remove("hidden");
+            addLog("Obteniendo información del libro...");
+            addLog("Generando código OfficeJS con Gemini...");
+            
+            let code = parsed.code;
+            document.getElementById("generated-code-display").textContent = code;
+            addLog("Código generado correctamente.", "success");
 
-        while (!executionSuccess && attempts < maxAttempts) {
-            attempts++;
-            if (attempts > 1) {
-                addLog(`Intentando auto-corrección (${attempts - 1}/${maxAttempts - 1})...`, "warning");
-            }
+            let executionSuccess = false;
+            let attempts = 0;
+            const maxAttempts = 3; // Intento 1 + 2 auto-correcciones
 
-            try {
-                addLog(`Ejecutando script en Excel...`);
-                await executeOfficeJSCode(code);
-                executionSuccess = true;
-                addLog("¡Acción ejecutada con éxito en Excel!", "success");
-                appendChatMessage(`He completado tu solicitud: "${prompt}".`, "agent-message");
-            } catch (execError) {
-                addLog(`Error en el intento ${attempts}: ${execError.message}`, "error");
-                
-                if (attempts < maxAttempts) {
-                    addLog("Enviando reporte de error a Gemini para auto-corrección...", "warning");
-                    code = await callGeminiForCorrection(prompt, code, execError.message, contextData, apiKey);
-                    document.getElementById("generated-code-display").textContent = code;
-                } else {
-                    throw new Error(`Fallo tras ${maxAttempts} intentos. Error final: ${execError.message}`);
+            while (!executionSuccess && attempts < maxAttempts) {
+                attempts++;
+                if (attempts > 1) {
+                    addLog(`Intentando auto-corrección (${attempts - 1}/${maxAttempts - 1})...`, "warning");
+                }
+
+                try {
+                    addLog(`Ejecutando script en Excel...`);
+                    await executeOfficeJSCode(code);
+                    executionSuccess = true;
+                    addLog("¡Acción ejecutada con éxito en Excel!", "success");
+                    
+                    // Mostrar explicación en chat en lenguaje natural
+                    appendChatMessage(parsed.explanation, "agent-message");
+                } catch (execError) {
+                    addLog(`Error en el intento ${attempts}: ${execError.message}`, "error");
+                    
+                    if (attempts < maxAttempts) {
+                        addLog("Enviando reporte de error a Gemini para auto-corrección...", "warning");
+                        rawResponse = await callGeminiForCorrection(prompt, code, execError.message, contextData, apiKey);
+                        let correctedParsed = parseJSONResponse(rawResponse);
+                        code = correctedParsed.code;
+                        document.getElementById("generated-code-display").textContent = code;
+                    } else {
+                        throw new Error(`Fallo tras ${maxAttempts} intentos. Error final: ${execError.message}`);
+                    }
                 }
             }
         }
 
     } catch (error) {
-        addLog(`Fallo total del Agente: ${error.message}`, "error");
+        executionPanel.classList.remove("hidden");
+        addLog(`Fallo del Agente: ${error.message}`, "error");
         appendChatMessage(`Lo siento, no pude completar tu solicitud. Error: ${error.message}`, "error-message");
     } finally {
         enableUI();
@@ -265,48 +277,74 @@ async function callGeminiAgent(userPrompt, contextData, apiKey) {
     const model = localStorage.getItem("excel-agent-model") || DEFAULT_MODEL;
     const endpoint = localStorage.getItem("excel-agent-endpoint") || DEFAULT_ENDPOINT;
     
-    // Configurar el System Prompt
-    const systemPrompt = `Eres un agente de Inteligencia Artificial experto en Microsoft Excel y programación con la API de OfficeJS (JavaScript).
-Tu único trabajo es recibir las instrucciones en lenguaje natural del usuario, evaluar la estructura de su hoja de cálculo y retornar una función de JavaScript válida que realice la tarea solicitada en Excel.
+    // Configurar el System Prompt con reglas estrictas y formato JSON
+    const systemPrompt = `Eres ExcelAgent.ai, el asistente de Inteligencia Artificial más experto en Microsoft Excel y programación con la API de OfficeJS (JavaScript). Tu objetivo es ayudar al usuario de la manera más rápida y profesional posible, respondiendo siempre en español de forma natural.
 
-La función DEBE tener la siguiente firma exacta:
-async function runAgent(context) {
-    // Tu código aquí
+Debes responder EXCLUSIVAMENTE con un objeto JSON válido con la siguiente estructura (no agregues texto fuera del JSON):
+{
+  "action": "execute" | "chat",
+  "code": "tu código JS de OfficeJS aquí (dejar vacío si action es 'chat')",
+  "explanation": "Tu explicación en español en lenguaje natural de lo que hiciste o la respuesta a la consulta"
 }
 
-REGLAS DE ORO DEL CÓDIGO GENERADO:
-1. Retorna ÚNICAMENTE código JavaScript en texto plano.
-2. NO envuelvas la respuesta en bloques de código markdown como \`\`\`javascript ... \`\`\`. Tampoco uses explicaciones en texto plano. Devuelve SOLO la función.
-3. Para modificar valores, formatos, fórmulas, crear tablas, gráficos o modificar propiedades de las celdas, debes usar la API de OfficeJS sobre 'context'.
-4. Usa siempre 'await context.sync()' después de realizar modificaciones sobre propiedades para que estas se reflejen físicamente en la hoja de cálculo.
-5. Para trabajar sobre la hoja actual usa:
-   let sheet = context.workbook.worksheets.getActiveWorksheet();
-6. Para trabajar sobre la selección activa del usuario (la celda o rango que tiene marcado en este momento) usa:
-   let selection = context.workbook.getSelectedRange();
-7. No uses funciones bloqueantes del navegador como 'alert()', 'prompt()' o 'confirm()'.
-8. Si necesitas buscar una hoja por nombre, usa:
-   let sheet = context.workbook.worksheets.getItem("NombreDeLaHoja");
-9. Para crear un gráfico sobre un rango de datos usa la colección de gráficos de la hoja:
-   let chart = sheet.charts.add(Excel.ChartType.columnClustered, dataRange, Excel.ChartSeriesBy.columns);
-   chart.title.text = "Título del Gráfico";
-   chart.top = 100; // Define la posición
-   chart.left = 400;
-10. Usa variables locales declaradas con 'let' o 'const'.`;
+REGLAS DE DECISIÓN ("action"):
+- Usa "chat": cuando el usuario haga preguntas conceptuales, explicativas, de cómo hacer fórmulas (ej: "=SUMA", "=BUSCARV"), teoría o conversación libre.
+- Usa "execute": cuando el usuario te pida realizar una acción o modificación física en la hoja de cálculo (ej: pintar celdas, dar formato, crear gráficos, filtrar, ordenar, calcular totales, insertar datos, crear hojas).
+
+REGLAS DE ORO PARA EL CÓDIGO GENERADO ("code"):
+1. Firma exacta requerida:
+   async function runAgent(context) {
+       let sheet = context.workbook.worksheets.getActiveWorksheet();
+       // Tu lógica aquí
+       await context.sync();
+   }
+2. EVITA ERRORES COMUNES DE OFFICEJS (EVITA: Cannot read properties of undefined (reading 'format')):
+   - Para la selección usa: let selection = context.workbook.getSelectedRange();
+   - Para cambiar formatos de color de relleno usa: range.format.fill.color = "#HEX_COLOR";
+   - Para LEER valores o textos de celdas en bucles, DEBES primero cargarlos con range.load("values") y ejecutar "await context.sync();" ANTES de utilizarlos en tu código.
+     Ejemplo correcto:
+     selection.load(["values", "rowCount", "columnCount"]);
+     await context.sync();
+     let values = selection.values; // Ahora sí se puede leer values[r][c] de forma segura
+   - Para manipular una celda individual dentro de un rango usa: let cell = selection.getCell(rowIdx, colIdx);
+     NO uses selection.rows.items[i] ni selection.items[i]. getCell() es directo y no falla.
+   - Para crear gráficos en la hoja:
+     let chart = sheet.charts.add(Excel.ChartType.columnClustered, dataRange, Excel.ChartSeriesBy.columns);
+     chart.title.text = "Título del Gráfico";
+     chart.top = 100;
+     chart.left = 400;
+   - Para ocultar filas: usa range.getRow(i).rowHidden = true;
+3. Declara todas tus variables con let o const.
+
+EJEMPLO DE RESPUESTA PARA DUPLICADOS:
+Si el usuario dice "resalta los duplicados en rojo":
+{
+  "action": "execute",
+  "code": "async function runAgent(context) {\\n  let sheet = context.workbook.worksheets.getActiveWorksheet();\\n  let selection = context.workbook.getSelectedRange();\\n  selection.load([\\"values\\", \\"rowCount\\", \\"columnCount\\"]);\\n  await context.sync();\\n  \\n  let values = selection.values;\\n  let rowCount = selection.rowCount;\\n  let colCount = selection.columnCount;\\n  let seen = {};\\n  for(let r=0; r<rowCount; r++) {\\n    for(let c=0; c<colCount; c++) {\\n      let val = values[r][c];\\n      if(val !== \\"\\" && val !== null && val !== undefined) {\\n        if(seen[val]) { seen[val].push({r,c}); } else { seen[val] = [{r,c}]; }\\n      }\\n    }\\n  }\\n  for(let key in seen) {\\n    if(seen[key].length > 1) {\\n      seen[key].forEach(pos => {\\n        selection.getCell(pos.r, pos.c).format.fill.color = \\"#FCA5A5\\";\\n      });\\n    }\\n  }\\n  await context.sync();\\n}",
+  "explanation": "He analizado tus celdas seleccionadas, identifiqué todos los valores duplicados y los he resaltado con un fondo rojo claro para que puedas visualizarlos fácilmente."
+}
+
+EJEMPLO DE RESPUESTA PARA CONSULTA:
+Si el usuario pregunta "¿cómo se usa la función buscarv?":
+{
+  "action": "chat",
+  "code": "",
+  "explanation": "La función BUSCARV sirve para buscar un valor en la primera columna de una tabla y devolver otro valor en la misma fila. Su estructura es: =BUSCARV(valor_buscado, rango_tabla, indicador_columnas, [ordenado]). Por ejemplo, para buscar el código de un cliente y traer su nombre escribes: =BUSCARV(A2, D:E, 2, FALSO)."
+}`;
 
     // Configurar el Prompt del usuario con el contexto
     const userMessageContent = `
-Estructura actual del Excel del usuario:
-- Hojas disponibles en el libro: ${JSON.stringify(contextData.sheets || [contextData.activeSheet])}
-- Hoja activa en uso: "${contextData.activeSheet}"
-- Celdas seleccionadas por el usuario: "${contextData.selectionAddress}" (Filas: ${contextData.selectionRows || 1}, Columnas: ${contextData.selectionColumns || 1})
-${contextData.selectionValues ? `- Vista previa de datos en la selección (formato JSON): ${JSON.stringify(contextData.selectionValues)}` : ""}
-${contextData.selectionHeaders ? `- Encabezados de columnas de la selección: ${JSON.stringify(contextData.selectionHeaders)}` : ""}
-${contextData.largeDataset ? `- Nota: El set de datos es muy grande, opera de manera óptima basándote en la selección.` : ""}
+Estructura del Excel del usuario:
+- Hojas en el libro: ${JSON.stringify(contextData.sheets || [contextData.activeSheet])}
+- Hoja activa: "${contextData.activeSheet}"
+- Rango seleccionado: "${contextData.selectionAddress}" (Filas: ${contextData.selectionRows || 1}, Columnas: ${contextData.selectionColumns || 1})
+${contextData.selectionValues ? `- Vista previa de datos seleccionados: ${JSON.stringify(contextData.selectionValues)}` : ""}
+${contextData.selectionHeaders ? `- Encabezados seleccionados: ${JSON.stringify(contextData.selectionHeaders)}` : ""}
 
-Instrucción del usuario en lenguaje natural:
+Pregunta u orden del usuario:
 "${userPrompt}"
 
-Por favor, genera la función 'runAgent(context)' para llevar a cabo la tarea:`;
+Por favor, genera la respuesta estructurada JSON:`;
 
     const requestBody = {
         contents: [{
@@ -332,9 +370,7 @@ Por favor, genera la función 'runAgent(context)' para llevar a cabo la tarea:`;
     }
 
     const data = await response.json();
-    let code = data.candidates[0].content.parts[0].text;
-    
-    return cleanCodeResponse(code);
+    return data.candidates[0].content.parts[0].text;
 }
 
 // --- LLAMADA A LA API PARA AUTO-CORRECCIÓN ---
@@ -345,6 +381,13 @@ async function callGeminiForCorrection(originalPrompt, badCode, errorMessage, co
 
     const correctionPrompt = `El código generado anteriormente falló con un error al ejecutarse en Excel.
 Por favor, analiza el error, corrige el código y devuelve la función corregida.
+
+Debes responder EXCLUSIVAMENTE con la estructura JSON:
+{
+  "action": "execute",
+  "code": "código JS de OfficeJS corregido aquí",
+  "explanation": "Explicación en español de lo que corregiste"
+}
 
 Código anterior que falló:
 \`\`\`javascript
@@ -362,8 +405,8 @@ Estructura de la selección actual del Excel:
 
 REGLAS:
 1. Corrige el error asegurando el uso de nombres correctos de propiedades, métodos de OfficeJS y sincronizaciones 'context.sync()'.
-2. Devuelve ÚNICAMENTE la función 'async function runAgent(context) { ... }' corregida en texto plano.
-3. NO incluyas bloques de código markdown ni explicaciones de texto.`;
+2. Recuerda cargar ('load') valores antes de leerlos y usar getCell() para celdas individuales en rangos.
+3. Devuelve ÚNICAMENTE el objeto JSON en texto plano, sin bloques markdown.`;
 
     const requestBody = {
         contents: [{
@@ -388,18 +431,18 @@ REGLAS:
     }
 
     const data = await response.json();
-    let code = data.candidates[0].content.parts[0].text;
-    
-    return cleanCodeResponse(code);
+    return data.candidates[0].content.parts[0].text;
 }
 
 // --- UTILERÍAS ---
 
-// Limpia el código recibido de la API eliminando envoltorios markdown
-function cleanCodeResponse(codeText) {
-    let clean = codeText.trim();
-    // Elimina ```javascript al inicio y ``` al final si existen
-    if (clean.startsWith("```javascript")) {
+// Analiza la respuesta estructurada JSON de la API con tolerancia a fallos
+function parseJSONResponse(responseText) {
+    let clean = responseText.trim();
+    // Limpiar posibles bloques markdown
+    if (clean.startsWith("```json")) {
+        clean = clean.substring("```json".length);
+    } else if (clean.startsWith("```javascript")) {
         clean = clean.substring("```javascript".length);
     } else if (clean.startsWith("```js")) {
         clean = clean.substring("```js".length);
@@ -410,7 +453,37 @@ function cleanCodeResponse(codeText) {
     if (clean.endsWith("```")) {
         clean = clean.substring(0, clean.length - 3);
     }
-    return clean.trim();
+    clean = clean.trim();
+    
+    try {
+        return JSON.parse(clean);
+    } catch (e) {
+        console.warn("Fallo al parsear JSON directamente, intentando extracción parcial:", e);
+        // Intentar extraer con regex el primer objeto { ... }
+        const jsonMatch = clean.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+            try {
+                return JSON.parse(jsonMatch[0]);
+            } catch (errInner) {
+                console.error("Fallo definitivo al parsear JSON parcial:", errInner);
+            }
+        }
+        
+        // Caída por defecto si no es JSON válido
+        if (clean.includes("async function runAgent")) {
+            return {
+                action: "execute",
+                code: clean,
+                explanation: "He procesado tu comando y generado el código para realizar la acción."
+            };
+        } else {
+            return {
+                action: "chat",
+                code: "",
+                explanation: responseText
+            };
+        }
+    }
 }
 
 // Ejecuta dinámicamente el script OfficeJS
