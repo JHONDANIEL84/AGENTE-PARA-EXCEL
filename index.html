@@ -3,151 +3,347 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Agente Inteligente de Excel</title>
+    <title>ExcelAgent.ai - El Agente de Excel Definitivo</title>
     
-    <!-- Cargamos OfficeJS primero (requerido para complementos de Office) -->
+    <!-- OfficeJS (Microsoft Office Add-in API) -->
     <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
     
-    <!-- Fuentes de Google e Iconos -->
+    <!-- Google Fonts & Iconos FontAwesome -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
-    <!-- Estilos Premium -->
+    <!-- Estilos Cyber-Executive -->
     <link rel="stylesheet" href="taskpane.css">
 </head>
 <body>
     <div class="app-container">
-        <!-- Encabezado con estado -->
+        <!-- Encabezado Principal -->
         <header class="app-header">
             <div class="logo-area">
                 <div class="logo-icon">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <i class="fa-solid fa-bolt-lightning"></i>
                 </div>
                 <div class="logo-text">
                     <h1>ExcelAgent<span>.ai</span></h1>
-                    <p id="excel-status" class="status-badge status-checking">
-                        <span class="status-dot"></span> <span class="status-text">Iniciando...</span>
-                    </p>
+                    <div class="header-badges">
+                        <span id="excel-status" class="status-badge status-checking">
+                            <span class="status-dot"></span> <span class="status-text">Conectando...</span>
+                        </span>
+                        <span id="active-provider-badge" class="model-badge">
+                            <i class="fa-solid fa-brain"></i> <span id="active-model-name">Gemini 2.5 Flash</span>
+                        </span>
+                    </div>
                 </div>
             </div>
-            <button id="toggle-settings-btn" class="icon-btn" title="Configuración">
-                <i class="fa-solid fa-cog"></i>
-            </button>
+            <div class="header-actions">
+                <button id="toggle-settings-btn" class="icon-btn" title="Configuración de IA">
+                    <i class="fa-solid fa-sliders"></i>
+                </button>
+            </div>
         </header>
 
-        <!-- Panel de Configuración (Desplegable) -->
-        <section id="settings-panel" class="settings-panel hidden">
-            <div class="settings-header">
-                <h3><i class="fa-solid fa-sliders"></i> Configuración</h3>
-                <button id="close-settings-btn" class="close-btn">&times;</button>
+        <!-- Barra de Contexto en Tiempo Real de Excel -->
+        <div class="context-bar">
+            <div class="context-item">
+                <i class="fa-regular fa-file-excel"></i>
+                <span>Hoja: <strong id="ctx-sheet-name">Hoja1</strong></span>
             </div>
-            <div class="settings-content">
+            <div class="context-item">
+                <i class="fa-solid fa-crop-simple"></i>
+                <span>Rango: <strong id="ctx-selection-range">A1</strong></span>
+            </div>
+            <button id="ctx-refresh-btn" class="context-refresh-btn" title="Actualizar lectura del Excel">
+                <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+        </div>
+
+        <!-- Pestañas de Navegación -->
+        <nav class="nav-tabs">
+            <button class="tab-btn active" data-tab="tab-chat">
+                <i class="fa-solid fa-comments"></i> Chat IA
+            </button>
+            <button class="tab-btn" data-tab="tab-actions">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Super Acciones
+            </button>
+            <button class="tab-btn" data-tab="tab-history">
+                <i class="fa-solid fa-clock-rotate-left"></i> Historial
+            </button>
+            <button class="tab-btn" data-tab="tab-settings">
+                <i class="fa-solid fa-gear"></i> Ajustes
+            </button>
+        </nav>
+
+        <!-- ==================== PESTAÑA 1: CHAT IA ==================== -->
+        <div id="tab-chat" class="tab-content active">
+            <!-- Mensajes del Chat -->
+            <div id="chat-messages" class="chat-messages">
+                <div class="message system-message">
+                    <div class="message-content">
+                        <strong>🚀 ¡Bienvenido a ExcelAgent.ai!</strong><br>
+                        El asistente de Excel más avanzado del mundo sin restricciones.
+                        <ul style="margin: 6px 0 0 16px; font-size: 0.8rem; line-height: 1.4;">
+                            <li>Escribe cualquier orden en lenguaje natural o usa el micrófono.</li>
+                            <li>Ejecuta fórmulas dinámicas, gráficos pro, limpieza masiva, tablas dinámicas y análisis estadísticos.</li>
+                            <li>Equipado con <strong>auto-corrección autónoma</strong> y <strong>deshacer en 1 clic</strong>.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel de Ejecución & Inspección de Código -->
+            <div id="execution-panel" class="execution-panel hidden">
+                <div class="execution-header">
+                    <span id="execution-status-title"><i class="fa-solid fa-spinner fa-spin"></i> Ejecutando acción en Excel...</span>
+                    <div class="execution-header-actions">
+                        <button id="toggle-code-btn" class="btn-xs"><i class="fa-solid fa-code"></i> Ver Código</button>
+                    </div>
+                </div>
+                <div id="execution-console" class="execution-console">
+                    <!-- Logs en vivo -->
+                </div>
+                <div id="code-container" class="code-container hidden">
+                    <pre><code id="generated-code-display"></code></pre>
+                    <div class="code-toolbar">
+                        <button id="copy-code-btn" class="btn-xs"><i class="fa-solid fa-copy"></i> Copiar</button>
+                        <button id="export-vba-btn" class="btn-xs"><i class="fa-solid fa-file-export"></i> Exportar VBA</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra de Deshacer (Undo) Dinámica -->
+            <div id="undo-container" class="undo-bar hidden" style="margin: 0 14px 6px 14px;">
+                <span><i class="fa-solid fa-circle-check"></i> Acción completada. ¿Deseas revertirla?</span>
+                <button id="undo-btn" class="undo-btn"><i class="fa-solid fa-rotate-left"></i> Deshacer</button>
+            </div>
+
+            <!-- Chips de Acciones Rápidas -->
+            <div class="quick-chips-area">
+                <button class="chip-btn" data-prompt="Aplica formato de tabla moderna con cebra celeste y autofit en las columnas seleccionadas.">
+                    <i class="fa-solid fa-table"></i> Formato Cebra
+                </button>
+                <button class="chip-btn" data-prompt="Crea un gráfico de columnas agrupadas con diseño moderno basado en los datos seleccionados.">
+                    <i class="fa-solid fa-chart-column"></i> Gráfico Pro
+                </button>
+                <button class="chip-btn" data-prompt="Inserta una fila de totales con la suma (SUM) en cada columna numérica.">
+                    <i class="fa-solid fa-calculator"></i> Totales
+                </button>
+                <button class="chip-btn" data-prompt="Detecta filas duplicadas en la selección y elimínalas dejando solo valores únicos.">
+                    <i class="fa-solid fa-filter-circle-xmark"></i> Quitar Duplicados
+                </button>
+                <button class="chip-btn" data-prompt="Aplica escala de colores condicional (heatmap verde-amarillo-rojo) a los números seleccionados.">
+                    <i class="fa-solid fa-palette"></i> Heatmap
+                </button>
+            </div>
+
+            <!-- Barra Inferior de Entrada (Prompt & Voz) -->
+            <footer class="app-input-footer">
+                <div class="input-container">
+                    <textarea id="prompt-input" rows="1" placeholder="Pídele cualquier cosa al agente... (ej: 'Crea un dashboard con KPIs')"></textarea>
+                    <div class="input-actions">
+                        <button id="voice-btn" class="voice-btn" title="Dictar por voz">
+                            <i class="fa-solid fa-microphone"></i>
+                        </button>
+                        <button id="send-btn" class="send-btn" title="Enviar orden">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </footer>
+        </div>
+
+        <!-- ==================== PESTAÑA 2: SUPER ACCIONES ==================== -->
+        <div id="tab-actions" class="tab-content">
+            <div class="power-actions-container">
+                <!-- Categoría: Limpieza de Datos -->
+                <div class="action-category">
+                    <div class="action-category-title">
+                        <i class="fa-solid fa-broom"></i> Limpieza y Normalización
+                    </div>
+                    <div class="power-grid">
+                        <button class="power-card" data-prompt="Elimina todos los espacios en blanco sobrantes (TRIM), limpia saltos de línea y convierte el texto a Nombre Propio (Title Case).">
+                            <i class="fa-solid fa-text-slash card-icon"></i>
+                            <span class="card-title">Limpiar Espacios & Texto</span>
+                            <span class="card-desc">Trim + Mayúsculas/Minúsculas uniformes</span>
+                        </button>
+                        <button class="power-card" data-prompt="Identifica todas las celdas duplicadas en el rango seleccionado y resáltalas con fondo rojo suave.">
+                            <i class="fa-solid fa-clone card-icon"></i>
+                            <span class="card-title">Resaltar Duplicados</span>
+                            <span class="card-desc">Detección visual instantánea</span>
+                        </button>
+                        <button class="power-card" data-prompt="Estandariza todas las fechas del rango seleccionado al formato ISO YYYY-MM-DD y centra el texto.">
+                            <i class="fa-solid fa-calendar-day card-icon"></i>
+                            <span class="card-title">Estandarizar Fechas</span>
+                            <span class="card-desc">Formato universal YYYY-MM-DD</span>
+                        </button>
+                        <button class="power-card" data-prompt="Rellena las celdas vacías de la selección con el valor de la fila inmediatamente superior (Forward-Fill).">
+                            <i class="fa-solid fa-fill-drip card-icon"></i>
+                            <span class="card-title">Llenar Vacíos</span>
+                            <span class="card-desc">Forward-fill inteligente</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Categoría: Visualización & Gráficos -->
+                <div class="action-category">
+                    <div class="action-category-title">
+                        <i class="fa-solid fa-chart-pie"></i> Gráficos & Visualizaciones Pro
+                    </div>
+                    <div class="power-grid">
+                        <button class="power-card" data-prompt="Crea un Dashboard Ejecutivo al lado derecho con 3 tarjetas de KPI (Total, Promedio, Máximo) con tipografía grande y fondo oscuro.">
+                            <i class="fa-solid fa-gauge-high card-icon"></i>
+                            <span class="card-title">Tarjetas de KPI</span>
+                            <span class="card-desc">Scorecards ejecutivos modernos</span>
+                        </button>
+                        <button class="power-card" data-prompt="Genera un gráfico tipo Donut (Doughnut) moderno con etiquetas de porcentaje para la tabla seleccionada.">
+                            <i class="fa-solid fa-circle-notch card-icon"></i>
+                            <span class="card-title">Gráfico Circular Donut</span>
+                            <span class="card-desc">Con porcentajes y leyenda limpia</span>
+                        </button>
+                        <button class="power-card" data-prompt="Genera un gráfico de Líneas con marcadores de datos y línea de tendencia basado en la selección.">
+                            <i class="fa-solid fa-chart-line card-icon"></i>
+                            <span class="card-title">Línea de Tendencia</span>
+                            <span class="card-desc">Análisis de evolución temporal</span>
+                        </button>
+                        <button class="power-card" data-prompt="Inserta barras de datos (Data Bars) degradadas en azul en la columna numérica seleccionada.">
+                            <i class="fa-solid fa-bars-progress card-icon"></i>
+                            <span class="card-title">Barras de Datos</span>
+                            <span class="card-desc">Progreso visual en cada celda</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Categoría: Finanzas & Análisis -->
+                <div class="action-category">
+                    <div class="action-category-title">
+                        <i class="fa-solid fa-coins"></i> Finanzas & Análisis
+                    </div>
+                    <div class="power-grid">
+                        <button class="power-card" data-prompt="Aplica formato de Moneda ($#,##0.00) en todas las columnas que contengan importes o ventas numéricas y ajusta el ancho de columna.">
+                            <i class="fa-solid fa-dollar-sign card-icon"></i>
+                            <span class="card-title">Formato de Moneda</span>
+                            <span class="card-desc">Estilo financiero profesional</span>
+                        </button>
+                        <button class="power-card" data-prompt="Calcula el análisis Pareto (regla 80/20): ordena de mayor a menor, agrega columna de % acumulado y resalta el 80% superior.">
+                            <i class="fa-solid fa-percent card-icon"></i>
+                            <span class="card-title">Análisis Pareto 80/20</span>
+                            <span class="card-desc">Identifica los factores clave</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Categoría: Fórmulas Dinámicas Modernas -->
+                <div class="action-category">
+                    <div class="action-category-title">
+                        <i class="fa-solid fa-square-root-variable"></i> Fórmulas Avanzadas (Excel 365)
+                    </div>
+                    <div class="power-grid">
+                        <button class="power-card" data-prompt="Crea una lista dinámica a la derecha con la fórmula =UNIQUE(SORT(...)) para extraer categorías únicas ordenadas.">
+                            <i class="fa-solid fa-arrow-down-a-z card-icon"></i>
+                            <span class="card-title">Extraer Únicos Ordenados</span>
+                            <span class="card-desc">Fórmulas matriciales dinámicas</span>
+                        </button>
+                        <button class="power-card" data-prompt="Genera una tabla resumen con la fórmula =SUMIFS para totalizar valores agrupados por cada categoría.">
+                            <i class="fa-solid fa-layer-group card-icon"></i>
+                            <span class="card-title">Resumen por Categoría</span>
+                            <span class="card-desc">Fórmulas SUMIFS automatizadas</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PESTAÑA 3: HISTORIAL ==================== -->
+        <div id="tab-history" class="tab-content">
+            <div class="history-container">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <span style="font-size: 0.78rem; color: var(--text-secondary); font-weight: 600;">Operaciones Recientes</span>
+                    <button id="clear-history-btn" class="btn-xs"><i class="fa-solid fa-trash"></i> Limpiar</button>
+                </div>
+                <div id="history-list" style="display: flex; flex-direction: column; gap: 8px;">
+                    <p style="font-size: 0.75rem; color: var(--text-muted); text-align: center; padding: 20px;">No hay acciones registradas aún.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PESTAÑA 4: AJUSTES & PROVEEDORES DE IA ==================== -->
+        <div id="tab-settings" class="tab-content">
+            <div class="settings-container">
+                <!-- Selector de Proveedor -->
                 <div class="form-group">
-                    <label for="api-key-input">Gemini API Key:</label>
+                    <label>Proveedor de IA:</label>
+                    <div class="provider-selector-grid">
+                        <button class="provider-chip active" data-provider="gemini">
+                            <i class="fa-brands fa-google"></i> Gemini
+                        </button>
+                        <button class="provider-chip" data-provider="openai">
+                            <i class="fa-solid fa-robot"></i> OpenAI
+                        </button>
+                        <button class="provider-chip" data-provider="deepseek">
+                            <i class="fa-solid fa-brain"></i> DeepSeek
+                        </button>
+                        <button class="provider-chip" data-provider="groq">
+                            <i class="fa-solid fa-bolt"></i> Groq (Ultra)
+                        </button>
+                        <button class="provider-chip" data-provider="claude">
+                            <i class="fa-solid fa-feather"></i> Claude
+                        </button>
+                        <button class="provider-chip" data-provider="ollama">
+                            <i class="fa-solid fa-laptop-code"></i> Ollama Local
+                        </button>
+                    </div>
+                </div>
+
+                <!-- API Key -->
+                <div class="form-group" id="api-key-group">
+                    <label for="api-key-input">API Key del Proveedor:</label>
                     <div class="password-wrapper">
-                        <input type="password" id="api-key-input" placeholder="Pega tu API Key de Gemini aquí">
+                        <input type="password" id="api-key-input" placeholder="Ingresa tu API Key...">
                         <button type="button" id="toggle-password-btn" class="eye-btn">
                             <i class="fa-solid fa-eye"></i>
                         </button>
                     </div>
-                    <small>Obtén una key gratis en <a href="https://aistudio.google.com/" target="_blank">Google AI Studio</a></small>
+                    <span id="api-key-help" class="form-help">Consigue tu key gratis en <a href="https://aistudio.google.com/" target="_blank">Google AI Studio</a></span>
                 </div>
-                
+
+                <!-- Selector de Modelo -->
                 <div class="form-group">
                     <label for="model-select">Modelo de IA:</label>
-                    <select id="model-select">
-                        <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (Recomendado, Ultra Rápido)</option>
-                        <option value="gemini-1.5-pro">Gemini 1.5 Pro (Más Inteligente, Más Lento)</option>
-                        <option value="gemini-1.5-flash">Gemini 1.5 Flash (Clásico)</option>
+                    <select id="model-select" class="form-control">
+                        <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (Ultra Rápido + Razonamiento)</option>
+                        <option value="gemini-2.5-pro">Gemini 2.5 Pro (Máxima Capacidad Analítica)</option>
+                        <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                        <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
                     </select>
                 </div>
 
+                <!-- Endpoint Personalizado -->
                 <div class="form-group">
-                    <label for="endpoint-input">Endpoint de la API (Opcional):</label>
-                    <input type="text" id="endpoint-input" placeholder="https://generativelanguage.googleapis.com">
+                    <label for="endpoint-input">Endpoint URL (Opcional):</label>
+                    <input type="text" id="endpoint-input" class="form-control" placeholder="https://generativelanguage.googleapis.com">
                 </div>
 
+                <!-- Respaldo Local (Fallback Ollama) -->
                 <div class="form-group">
-                    <label for="ollama-model-input"><i class="fa-solid fa-robot"></i> Modelo Ollama (Fallback local):</label>
-                    <input type="text" id="ollama-model-input" placeholder="qwen2.5-coder">
-                    <small>Se activa automáticamente si los créditos de Gemini se agotan. Requiere <a href="https://ollama.com" target="_blank">Ollama</a> corriendo en tu PC.</small>
+                    <label for="ollama-model-input">
+                        <span><i class="fa-solid fa-shield-halved"></i> Fallback Automático (Ollama Local):</span>
+                    </label>
+                    <input type="text" id="ollama-model-input" class="form-control" placeholder="qwen2.5-coder">
+                    <span class="form-help">Se activa instantáneamente si la cuota de la nube se agota o no hay internet.</span>
                 </div>
 
-                <button id="save-settings-btn" class="btn primary-btn btn-block">
-                    <i class="fa-solid fa-floppy-disk"></i> Guardar Ajustes
+                <button id="save-settings-btn" class="btn-primary" style="margin-top: 6px;">
+                    <i class="fa-solid fa-floppy-disk"></i> Guardar Configuración
                 </button>
             </div>
-        </section>
+        </div>
 
-        <!-- Contenedor Principal (Chat e Instrucciones) -->
-        <main class="main-content">
-            <!-- Zona del Chat Histórico -->
-            <div id="chat-messages" class="chat-messages">
-                <div class="message system-message">
-                    <div class="message-content">
-                        <strong>¡Hola! Soy tu Agente Inteligente de Excel.</strong><br>
-                        Puedo formatear tablas, calcular resúmenes, filtrar filas, crear gráficos y mucho más.<br>
-                        <em>Por favor, ingresa tu API Key en la sección de configuración para comenzar.</em>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Panel de Estado / Ejecución (Código generado) -->
-            <div id="execution-panel" class="execution-panel hidden">
-                <div class="execution-header" id="execution-header">
-                    <span id="execution-status-title"><i class="fa-solid fa-spinner fa-spin"></i> Generando solución...</span>
-                    <button id="toggle-code-btn" class="text-btn">Ver código</button>
-                </div>
-                <div id="execution-console" class="execution-console">
-                    <!-- Logs de lo que hace el agente paso a paso -->
-                </div>
-                <div id="code-container" class="code-container hidden">
-                    <pre><code id="generated-code-display"></code></pre>
-                </div>
-            </div>
-
-            <!-- Sugerencias y Plantillas Rápidas -->
-            <div id="templates-area" class="templates-area">
-                <p class="section-title">Acciones rápidas sobre la selección:</p>
-                <div class="templates-grid">
-                    <button class="template-card" data-prompt="Aplica un formato de tabla profesional con encabezados oscuros y filas alternas (cebra) en tonos celestes suaves.">
-                        <span class="card-icon"><i class="fa-solid fa-table-cells"></i></span>
-                        <span class="card-title">Formato Cebra</span>
-                    </button>
-                    <button class="template-card" data-prompt="Crea un gráfico de columnas agrupadas basado en la tabla seleccionada y colócalo al lado derecho.">
-                        <span class="card-icon"><i class="fa-solid fa-chart-column"></i></span>
-                        <span class="card-title">Crear Gráfico</span>
-                    </button>
-                    <button class="template-card" data-prompt="Añade una fila de totalización al final de la tabla que calcule la suma (SUM) de todas las columnas numéricas.">
-                        <span class="card-icon"><i class="fa-solid fa-calculator"></i></span>
-                        <span class="card-title">Calcular Totales</span>
-                    </button>
-                    <button class="template-card" data-prompt="Identifica la columna con valores numéricos y aplica formato condicional: colorea de verde claro las celdas mayores al promedio.">
-                        <span class="card-icon"><i class="fa-solid fa-palette"></i></span>
-                        <span class="card-title">Formato Condicional</span>
-                    </button>
-                </div>
-            </div>
-        </main>
-
-        <!-- Barra de Entrada de Datos -->
-        <footer class="app-input-footer">
-            <div class="input-container">
-                <textarea id="prompt-input" rows="2" placeholder="Pídele al agente qué hacer en el Excel... (ej: 'Colorea las celdas vacías de rojo')"></textarea>
-                <button id="send-btn" class="send-btn" title="Enviar orden">
-                    <i class="fa-solid fa-paper-plane"></i>
-                </button>
-            </div>
-            <div class="footer-links">
-                <span>Desarrollado con <i class="fa-solid fa-heart" style="color: #ff4a5a;"></i> para JHONDANIEL84</span>
-                <a href="https://github.com/JHONDANIEL84/AGENTE-PARA-EXCEL" target="_blank"><i class="fa-brands fa-github"></i> GitHub</a>
-            </div>
-        </footer>
+        <!-- Toast Notifications Container -->
+        <div id="toast-container" class="toast-container"></div>
     </div>
 
-    <!-- Cargar lógica JS principal -->
+    <!-- Script Principal -->
     <script type="module" src="taskpane.js"></script>
 </body>
 </html>

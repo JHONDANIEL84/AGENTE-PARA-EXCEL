@@ -5,20 +5,26 @@
   xsi:type="TaskPaneApp">
   
   <Id>b29d44e5-9c88-4bb2-b51f-d784a92c342f</Id>
-  <Version>1.0.0.0</Version>
+  <Version>2.0.0.0</Version>
   <ProviderName>JHONDANIEL84</ProviderName>
   <DefaultLocale>es-ES</DefaultLocale>
   
-  <DisplayName DefaultValue="Agente Inteligente de Excel (Producción)"/>
-  <Description DefaultValue="Un agente de IA súper poderoso que ejecuta comandos en tu Excel usando lenguaje natural."/>
+  <DisplayName DefaultValue="ExcelAgent.ai (Producción)"/>
+  <Description DefaultValue="El agente de IA más potente y rápido del mundo para Microsoft Excel. Multi-modelo, voz y sin límites."/>
   
   <!-- Iconos oficiales del CDN de Office para el menú -->
   <IconUrl DefaultValue="https://appsforoffice.microsoft.com/assets/images/uxp-32.png"/>
   <HighResolutionIconUrl DefaultValue="https://appsforoffice.microsoft.com/assets/images/uxp-80.png"/>
   
+  <!-- Dominios autorizados para conexión segura -->
   <AppDomains>
     <AppDomain>https://jhondaniel84.github.io</AppDomain>
     <AppDomain>https://generativelanguage.googleapis.com</AppDomain>
+    <AppDomain>https://api.openai.com</AppDomain>
+    <AppDomain>https://api.deepseek.com</AppDomain>
+    <AppDomain>https://api.groq.com</AppDomain>
+    <AppDomain>https://api.anthropic.com</AppDomain>
+    <AppDomain>http://localhost:11434</AppDomain>
   </AppDomains>
   
   <Hosts>
